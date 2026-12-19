@@ -1,127 +1,157 @@
-﻿using System;
+﻿using CommunityEventManagement.Services;
 
-class Program
+namespace CommunityEventManagement;
+
+internal class Program
 {
-    static List<string> eventNames = new List<string>();
-    static List<string> eventLocations = new List<string>();
-    static List<int> eventCapacities = new List<int>();
-    static List<int> attendeeCounts = new List<int>();
-    static List<bool> eventCancelled = new List<bool>();
+    private static readonly EventService EventService = new();
 
-    static int totalEvents = 0;
-
-    static void Main(string[] args)
+    private static void Main()
     {
-        Console.WriteLine("==================================");
-        Console.WriteLine(" COMMUNITY EVENT MANAGEMENT SYSTEM");
-        Console.WriteLine("==================================");
+        bool running = true;
 
-        while (true)
+        while (running)
         {
-            Console.WriteLine("\n1. Add Event");
+            Console.WriteLine("\n==================================");
+            Console.WriteLine(" COMMUNITY EVENT MANAGEMENT");
+            Console.WriteLine("==================================");
+            Console.WriteLine("1. Add Event");
             Console.WriteLine("2. View Events");
             Console.WriteLine("3. Register Attendee");
             Console.WriteLine("4. Cancel Event");
             Console.WriteLine("5. Exit");
+            Console.Write("Select an option: ");
 
-            Console.Write("\nChoose an option: ");
+            string choice = Console.ReadLine() ?? string.Empty;
 
-            string choice = Console.ReadLine();
-
-            if (choice == "1")
+            switch (choice)
             {
-                Console.Write("Enter event name: ");
-                string name = Console.ReadLine();
+                case "1":
+                    AddEvent();
+                    break;
 
-                Console.Write("Enter event location: ");
-                string location = Console.ReadLine();
+                case "2":
+                    ViewEvents();
+                    break;
 
-                Console.Write("Enter event capacity: ");
-                int capacity = Convert.ToInt32(Console.ReadLine());
+                case "3":
+                    RegisterAttendee();
+                    break;
 
-                eventNames.Add(name);
-                eventLocations.Add(location);
-                eventCapacities.Add(capacity);
-                attendeeCounts.Add(0);
-                eventCancelled.Add(false);
+                case "4":
+                    CancelEvent();
+                    break;
 
-                totalEvents++;
+                case "5":
+                    running = false;
+                    Console.WriteLine("Thank you for using Community Event Management.");
+                    break;
 
-                Console.WriteLine("Event added successfully!");
+                default:
+                    Console.WriteLine("Invalid option. Please select a number from 1 to 5.");
+                    break;
             }
-            else if (choice == "2")
-            {
-                Console.WriteLine("\n===== ALL EVENTS =====");
+        }
+    }
 
-                for (int i = 0; i < eventNames.Count; i++)
-                {
-                    Console.WriteLine("\nEvent Number: " + (i + 1));
-                    Console.WriteLine("Name: " + eventNames[i]);
-                    Console.WriteLine("Location: " + eventLocations[i]);
-                    Console.WriteLine("Capacity: " + eventCapacities[i]);
-                    Console.WriteLine("Attendees: " + attendeeCounts[i]);
-                    Console.WriteLine("Cancelled: " + eventCancelled[i]);
-                }
+    private static void AddEvent()
+    {
+        Console.Write("\nEnter event name: ");
+        string name = Console.ReadLine() ?? string.Empty;
 
-                Console.WriteLine("\nTotal Events: " + totalEvents);
-            }
-            else if (choice == "3")
-            {
-                Console.Write("Enter event number: ");
-                int eventNumber = Convert.ToInt32(Console.ReadLine());
+        Console.Write("Enter event location: ");
+        string location = Console.ReadLine() ?? string.Empty;
 
-                int index = eventNumber - 1;
+        Console.Write("Enter event capacity: ");
+        string capacityInput = Console.ReadLine() ?? string.Empty;
 
-                if (index >= 0 && index < eventNames.Count)
-                {
-                    if (eventCancelled[index] == false)
-                    {
-                        if (attendeeCounts[index] < eventCapacities[index])
-                        {
-                            attendeeCounts[index] = attendeeCounts[index] + 1;
-                            Console.WriteLine("Attendee registered successfully!");
-                        }
-                        else
-                        {
-                            Console.WriteLine("Event is full!");
-                        }
-                    }
-                    else
-                    {
-                        Console.WriteLine("This event has been cancelled!");
-                    }
-                }
-                else
-                {
-                    Console.WriteLine("Invalid event number!");
-                }
-            }
-            else if (choice == "4")
-            {
-                Console.Write("Enter event number to cancel: ");
-                int eventNumber = Convert.ToInt32(Console.ReadLine());
+        if (!int.TryParse(capacityInput, out int capacity))
+        {
+            Console.WriteLine("Invalid capacity. Please enter a valid whole number.");
+            return;
+        }
 
-                int index = eventNumber - 1;
+        try
+        {
+            var newEvent = EventService.AddEvent(name, location, capacity);
 
-                if (index >= 0 && index < eventNames.Count)
-                {
-                    eventCancelled[index] = true;
-                    Console.WriteLine("Event cancelled successfully!");
-                }
-                else
-                {
-                    Console.WriteLine("Invalid event number!");
-                }
-            }
-            else if (choice == "5")
-            {
-                Console.WriteLine("Thank you for using the system!");
-                break;
-            }
-            else
-            {
-                Console.WriteLine("Invalid option!");
-            }
+            Console.WriteLine($"\nEvent '{newEvent.Name}' added successfully!");
+            Console.WriteLine($"Event ID: {newEvent.Id}");
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine($"Could not add event: {ex.Message}");
+        }
+    }
+
+    private static void ViewEvents()
+    {
+        Console.WriteLine("\n========== REGISTERED EVENTS ==========");
+
+        var events = EventService.GetAllEvents();
+
+        if (events.Count == 0)
+        {
+            Console.WriteLine("No events have been added yet.");
+            return;
+        }
+
+        foreach (var currentEvent in events)
+        {
+            string status = currentEvent.IsCancelled ? "Cancelled" : "Active";
+
+            Console.WriteLine($"\nEvent ID: {currentEvent.Id}");
+            Console.WriteLine($"Name: {currentEvent.Name}");
+            Console.WriteLine($"Location: {currentEvent.Location}");
+            Console.WriteLine($"Capacity: {currentEvent.Capacity}");
+            Console.WriteLine($"Attendees: {currentEvent.AttendeeCount}");
+            Console.WriteLine($"Status: {status}");
+        }
+    }
+
+    private static void RegisterAttendee()
+    {
+        Console.Write("\nEnter the event ID: ");
+        string input = Console.ReadLine() ?? string.Empty;
+
+        if (!int.TryParse(input, out int eventId))
+        {
+            Console.WriteLine("Invalid event ID. Please enter a valid whole number.");
+            return;
+        }
+
+        bool registered = EventService.RegisterAttendee(eventId);
+
+        if (registered)
+        {
+            Console.WriteLine("Attendee registered successfully!");
+        }
+        else
+        {
+            Console.WriteLine("Registration failed. Check that the event exists, is active, and has available capacity.");
+        }
+    }
+
+    private static void CancelEvent()
+    {
+        Console.Write("\nEnter the event ID to cancel: ");
+        string input = Console.ReadLine() ?? string.Empty;
+
+        if (!int.TryParse(input, out int eventId))
+        {
+            Console.WriteLine("Invalid event ID. Please enter a valid whole number.");
+            return;
+        }
+
+        bool cancelled = EventService.CancelEvent(eventId);
+
+        if (cancelled)
+        {
+            Console.WriteLine("Event cancelled successfully.");
+        }
+        else
+        {
+            Console.WriteLine("Cancellation failed. The event may not exist or may already be cancelled.");
         }
     }
 }
